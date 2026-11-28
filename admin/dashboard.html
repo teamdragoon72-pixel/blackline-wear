@@ -234,6 +234,35 @@
       color: #200;
     }
 
+    .employee-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .employee-actions button {
+      padding: 9px 13px;
+      border: 0;
+      border-radius: 7px;
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    .employee-actions button.edit-employee {
+      background: #e5e7eb;
+      color: #111;
+    }
+
+    .employee-actions button.delete-employee {
+      background: #b91c1c;
+      color: white;
+    }
+
+    .employee-actions button:disabled {
+      opacity: .55;
+      cursor: wait;
+    }
+
     #employeeMessage {
       color: #bbb;
       min-height: 24px;
@@ -1704,18 +1733,14 @@
         const data = await response.json();
 
         if (!response.ok) {
-          throw new Error(
-            data.error || "تعذر تحميل الموظفين"
-          );
+          throw new Error(data.error || "تعذر تحميل الموظفين");
         }
 
         employeesList.replaceChildren();
-
         const employees = data.employees || [];
 
         if (!employees.length) {
-          employeesList.textContent =
-            "لا يوجد موظفون حتى الآن.";
+          employeesList.textContent = "لا يوجد موظفون حتى الآن.";
           return;
         }
 
@@ -1724,40 +1749,118 @@
           item.className = "employee-item";
 
           const details = document.createElement("div");
-
           addText(details, "strong", employee.full_name);
           addText(details, "p", "اسم المستخدم: " + employee.username);
 
-          addText(
-            details,
-            "p",
-            "الحالة: " +
-            (Number(employee.is_active) === 1 ? "نشط" : "متوقف")
-          );
+          const isActive = Number(employee.is_active) === 1;
+          addText(details, "p", "الحالة: " + (isActive ? "نشط" : "متوقف"));
+
+          const actions = document.createElement("div");
+          actions.className = "employee-actions";
 
           const toggleButton = document.createElement("button");
-          const isActive = Number(employee.is_active) === 1;
-
           toggleButton.className = isActive ? "inactive" : "";
-          toggleButton.textContent =
-            isActive ? "إيقاف الحساب" : "تفعيل الحساب";
-
+          toggleButton.textContent = isActive ? "إيقاف الحساب" : "تفعيل الحساب";
           toggleButton.addEventListener("click", () => {
-            updateEmployeeStatus(
-              employee.id,
-              !isActive,
-              toggleButton
-            );
+            updateEmployeeStatus(employee.id, !isActive, toggleButton);
           });
 
-          item.appendChild(details);
-          item.appendChild(toggleButton);
+          const editButton = document.createElement("button");
+          editButton.className = "edit-employee";
+          editButton.textContent = "تعديل البيانات";
+          editButton.addEventListener("click", () => editEmployee(employee));
+
+          const deleteButton = document.createElement("button");
+          deleteButton.className = "delete-employee";
+          deleteButton.textContent = "حذف الموظف";
+          deleteButton.addEventListener("click", () => deleteEmployee(employee, deleteButton));
+
+          actions.append(toggleButton, editButton, deleteButton);
+          item.append(details, actions);
           employeesList.appendChild(item);
         });
 
       } catch (error) {
-        employeesList.textContent =
-          error.message || "حدث خطأ أثناء تحميل الموظفين";
+        employeesList.textContent = error.message || "حدث خطأ أثناء تحميل الموظفين";
+      }
+    }
+
+    async function editEmployee(employee) {
+      const fullName = window.prompt("تعديل اسم الموظف:", employee.full_name);
+      if (fullName === null) return;
+
+      const username = window.prompt("تعديل اسم المستخدم:", employee.username);
+      if (username === null) return;
+
+      const password = window.prompt(
+        "كلمة مرور جديدة (اتركها فارغة للاحتفاظ بالحالية):",
+        ""
+      );
+      if (password === null) return;
+
+      const payload = {
+        id: employee.id,
+        full_name: fullName.trim(),
+        username: username.trim()
+      };
+      if (password !== "") payload.password = password;
+
+      try {
+        const response = await fetch("/api/admin/employees", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify(payload)
+        });
+
+        if (response.status === 401) {
+          window.location.href = "/admin/";
+          return;
+        }
+
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "تعذر تعديل الموظف");
+
+        showEmployeeMessage(result.message || "تم تعديل بيانات الموظف بنجاح");
+        await loadEmployees();
+        await loadEmployeeStats();
+      } catch (error) {
+        showEmployeeMessage(error.message, true);
+      }
+    }
+
+    async function deleteEmployee(employee, button) {
+      const confirmed = window.confirm(
+        `هل تريد حذف الموظف ${employee.full_name}؟\nسيتم إخفاؤه وإيقاف حسابه، مع الاحتفاظ بسجلاته وطلباته السابقة.`
+      );
+      if (!confirmed) return;
+
+      button.disabled = true;
+      button.textContent = "جاري الحذف...";
+
+      try {
+        const response = await fetch("/api/admin/employees", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ id: employee.id })
+        });
+
+        if (response.status === 401) {
+          window.location.href = "/admin/";
+          return;
+        }
+
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "تعذر حذف الموظف");
+
+        showEmployeeMessage(result.message || "تم حذف الموظف بنجاح");
+        await loadEmployees();
+        await loadEmployeeStats();
+      } catch (error) {
+        showEmployeeMessage(error.message, true);
+        button.disabled = false;
+        button.textContent = "حذف الموظف";
       }
     }
 
