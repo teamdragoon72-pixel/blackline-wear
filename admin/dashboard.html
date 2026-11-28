@@ -552,6 +552,58 @@
       min-width: 0;
     }
 
+
+
+    /* الإدارة العليا */
+    .executive-note {
+      background: #1c1c1c;
+      border: 1px solid #333;
+      border-radius: 12px;
+      padding: 16px;
+      margin: 18px 0;
+      color: #bbb;
+      line-height: 1.8;
+    }
+    .executive-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 12px;
+      margin: 18px 0;
+    }
+    .executive-card {
+      background: #1c1c1c;
+      border: 1px solid #333;
+      border-radius: 12px;
+      padding: 17px;
+    }
+    .executive-card span { color: #aaa; font-size: 13px; }
+    .executive-card strong {
+      display: block;
+      margin-top: 10px;
+      color: #25D366;
+      font-size: 25px;
+    }
+    .executive-card.warning strong { color: #ff8585; }
+    .executive-panel {
+      background: #1c1c1c;
+      border: 1px solid #333;
+      border-radius: 12px;
+      padding: 18px;
+      margin: 18px 0;
+    }
+    .executive-panel h3 { margin-top: 0; }
+    .executive-employee {
+      border-top: 1px solid #383838;
+      padding: 13px 0;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 8px;
+      color: #ccc;
+      line-height: 1.7;
+    }
+    .executive-employee strong { color: #fff; }
+    #executiveMessage { color: #aaa; min-height: 24px; }
+
     .view-heading {
       margin: 0 0 18px;
     }
@@ -638,6 +690,7 @@
         <button type="button" class="nav-link" data-view="employees-view">الموظفون والأداء</button>
         <button type="button" class="nav-link" data-view="affiliates-view">المسوقون بالعمولة</button>
         <button type="button" class="nav-link" data-view="products-view">المنتجات والمخزون</button>
+        <button type="button" class="nav-link" data-view="executive-view">الإدارة العليا</button>
       </nav>
 
       <div class="sidebar-note">
@@ -854,6 +907,54 @@
   </section>
 
       </section>
+
+      <section class="view-section" id="executive-view" hidden>
+        <div class="view-heading">
+          <h2>الإدارة العليا</h2>
+          <p>متابعة مؤشرات التشغيل والمبيعات وأداء المتابعة من مكان واحد.</p>
+        </div>
+
+        <div class="executive-note">
+          الأرقام التالية تُقرأ من بيانات الطلبات والمتابعات الحالية. عدد الطلبات المسندة هنا هو عدد سجلات الإسناد المسجلة، وليس بالضرورة عدد الطلبات الحالية مع كل موظف؛ لذلك لن نستخدمه وحده للحكم على الأداء.
+        </div>
+
+        <div id="executiveMessage" aria-live="polite">اضغط على تحديث البيانات لعرض أحدث المؤشرات.</div>
+
+        <section class="executive-grid">
+          <div class="executive-card">
+            <span>إجمالي الطلبات</span>
+            <strong id="execTotalOrders">—</strong>
+          </div>
+          <div class="executive-card">
+            <span>إجمالي المبيعات</span>
+            <strong id="execTotalSales">—</strong>
+          </div>
+          <div class="executive-card">
+            <span>الطلبات الجديدة</span>
+            <strong id="execPendingOrders">—</strong>
+          </div>
+          <div class="executive-card">
+            <span>قيد التجهيز</span>
+            <strong id="execProcessingOrders">—</strong>
+          </div>
+          <div class="executive-card">
+            <span>تم التسليم</span>
+            <strong id="execDeliveredOrders">—</strong>
+          </div>
+          <div class="executive-card warning">
+            <span>المتابعات المتأخرة</span>
+            <strong id="execOverdueFollowups">—</strong>
+          </div>
+        </section>
+
+        <section class="executive-panel">
+          <h3>ملخص متابعة الموظفين</h3>
+          <div id="executiveEmployees">لم يتم تحميل البيانات بعد.</div>
+        </section>
+
+        <button type="button" class="refresh" id="refreshExecutive">تحديث بيانات الإدارة العليا</button>
+      </section>
+
     </main>
   </div>
 
@@ -2211,6 +2312,87 @@
     loadProducts();
   </script>
 
+
+
+
+  <script>
+    // مؤشرات الإدارة العليا: تعتمد على واجهات الإدارة الحالية فقط.
+    async function loadExecutiveOverview() {
+      const message = document.getElementById("executiveMessage");
+      const employeesBox = document.getElementById("executiveEmployees");
+      message.textContent = "جاري تحميل مؤشرات الإدارة العليا...";
+      employeesBox.textContent = "جاري تحميل بيانات الموظفين...";
+
+      try {
+        const [ordersResponse, employeesResponse] = await Promise.all([
+          fetch("/api/admin/orders", { credentials: "same-origin", cache: "no-store" }),
+          fetch("/api/admin/employee-stats", { credentials: "same-origin", cache: "no-store" })
+        ]);
+
+        if (ordersResponse.status === 401 || employeesResponse.status === 401) {
+          window.location.href = "/admin/";
+          return;
+        }
+
+        const [ordersData, employeesData] = await Promise.all([
+          ordersResponse.json(),
+          employeesResponse.json()
+        ]);
+
+        if (!ordersResponse.ok) throw new Error(ordersData.error || "تعذر تحميل الطلبات");
+        if (!employeesResponse.ok) throw new Error(employeesData.error || "تعذر تحميل إحصائيات الموظفين");
+
+        const stats = ordersData.stats || {};
+        const employees = Array.isArray(employeesData.employees) ? employeesData.employees : [];
+        const overdueTotal = employees.reduce((sum, employee) => sum + Number(employee.overdue_followups || 0), 0);
+        const money = value => Number(value || 0).toLocaleString("en-US") + " جنيه";
+        const count = value => Number(value || 0).toLocaleString("en-US");
+
+        document.getElementById("execTotalOrders").textContent = count(stats.totalOrders);
+        document.getElementById("execTotalSales").textContent = money(stats.totalSales);
+        document.getElementById("execPendingOrders").textContent = count(stats.pendingOrders);
+        document.getElementById("execProcessingOrders").textContent = count(stats.processingOrders);
+        document.getElementById("execDeliveredOrders").textContent = count(stats.deliveredOrders);
+        document.getElementById("execOverdueFollowups").textContent = count(overdueTotal);
+
+        employeesBox.replaceChildren();
+        if (!employees.length) {
+          employeesBox.textContent = "لا توجد بيانات موظفين حتى الآن.";
+        } else {
+          employees.forEach(employee => {
+            const row = document.createElement("div");
+            row.className = "executive-employee";
+            const name = document.createElement("strong");
+            name.textContent = employee.full_name || ("موظف رقم " + employee.id);
+            const assigned = document.createElement("span");
+            assigned.textContent = "سجلات الإسناد: " + count(employee.assigned_orders);
+            const followups = document.createElement("span");
+            followups.textContent = "المتابعات: " + count(employee.total_followups);
+            const confirmed = document.createElement("span");
+            confirmed.textContent = "نتائج تأكيد مسجلة: " + count(employee.confirmed_orders);
+            const overdue = document.createElement("span");
+            overdue.textContent = "متابعات متأخرة: " + count(employee.overdue_followups);
+            row.append(name, assigned, followups, confirmed, overdue);
+            employeesBox.appendChild(row);
+          });
+        }
+
+        message.textContent = "تم تحديث البيانات بنجاح.";
+      } catch (error) {
+        message.textContent = error.message || "حدث خطأ أثناء تحميل مؤشرات الإدارة العليا.";
+        employeesBox.textContent = "تعذر تحميل بيانات الموظفين.";
+      }
+    }
+
+    document.getElementById("refreshExecutive").addEventListener("click", loadExecutiveOverview);
+    document.getElementById("refresh").addEventListener("click", loadExecutiveOverview);
+
+    document.querySelectorAll(".nav-link[data-view]").forEach(link => {
+      link.addEventListener("click", () => {
+        if (link.dataset.view === "executive-view") loadExecutiveOverview();
+      });
+    });
+  </script>
 
   <script>
     // التنقل بين أقسام لوحة الإدارة بدون إعادة تحميل الصفحة.
