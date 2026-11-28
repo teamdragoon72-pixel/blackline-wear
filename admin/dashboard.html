@@ -288,33 +288,67 @@
       color: white;
     }
 
-    .employee-score-row {
+    .employee-score-wrap {
       display: flex;
-      justify-content: space-between;
       align-items: center;
-      gap: 10px;
-      margin: 12px 0 7px;
-      color: #eee;
+      gap: 16px;
+      margin: 16px 0;
+      padding: 13px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, .035);
     }
 
-    .employee-score-value {
-      color: #25D366;
-      font-size: 14px;
+    .employee-score-circle {
+      --score-color: #777;
+      --score-angle: 0deg;
+      width: 94px;
+      height: 94px;
+      flex: 0 0 94px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: conic-gradient(var(--score-color) var(--score-angle), #393939 var(--score-angle) 360deg);
+      position: relative;
+      box-shadow: 0 0 18px color-mix(in srgb, var(--score-color) 25%, transparent);
     }
 
-    .employee-score-track {
-      height: 8px;
-      background: #444;
-      border-radius: 20px;
-      overflow: hidden;
-      margin-bottom: 12px;
+    .employee-score-inner {
+      width: 76px;
+      height: 76px;
+      border-radius: 50%;
+      background: #171717;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
     }
 
-    .employee-score-fill {
-      height: 100%;
-      background: #25D366;
-      border-radius: 20px;
-      transition: width .25s ease;
+    .employee-score-inner strong {
+      color: #fff;
+      font-size: 25px;
+      line-height: 1.1;
+    }
+
+    .employee-score-inner small {
+      color: #aaa;
+      font-size: 10px;
+    }
+
+    .employee-score-info {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .employee-score-info strong {
+      font-size: 15px;
+    }
+
+    .employee-score-info span {
+      color: #ccc;
+      font-size: 13px;
     }
 
     .performance-card p {
@@ -1636,27 +1670,44 @@
             isActive ? "active-label" : "inactive-label"
           );
 
-          // ملخص تقييم الأداء وسرعة الاستجابة
-          const score = Number(employee.performance_score || 0);
-          const scoreRow = document.createElement("div");
-          scoreRow.className = "employee-score-row";
-          const scoreLabel = document.createElement("span");
-          scoreLabel.textContent = "تقييم الأداء";
-          const scoreValue = document.createElement("strong");
-          scoreValue.className = "employee-score-value";
-          scoreValue.textContent = employee.performance_rating === "لا توجد بيانات كافية"
-            ? "لا توجد بيانات كافية"
-            : score + " / 100";
-          scoreRow.append(scoreLabel, scoreValue);
-          card.appendChild(scoreRow);
+          // تقييم الأداء في دائرة ملونة حسب مستوى أداء الموظف
+          const score = Math.max(0, Math.min(100, Number(employee.performance_score || 0)));
+          const hasScore = employee.performance_rating !== "لا توجد بيانات كافية";
+          const scoreColor = !hasScore ? "#777" :
+            score >= 85 ? "#20c878" :
+            score >= 65 ? "#39a9ff" :
+            score >= 40 ? "#f0b429" : "#ef5350";
 
-          const scoreTrack = document.createElement("div");
-          scoreTrack.className = "employee-score-track";
-          const scoreFill = document.createElement("div");
-          scoreFill.className = "employee-score-fill";
-          scoreFill.style.width = Math.max(0, Math.min(100, score)) + "%";
-          scoreTrack.appendChild(scoreFill);
-          card.appendChild(scoreTrack);
+          const scoreWrap = document.createElement("div");
+          scoreWrap.className = "employee-score-wrap";
+
+          const scoreCircle = document.createElement("div");
+          scoreCircle.className = "employee-score-circle";
+          scoreCircle.style.setProperty("--score-color", scoreColor);
+          scoreCircle.style.setProperty("--score-angle", (hasScore ? score * 3.6 : 0) + "deg");
+
+          const scoreInner = document.createElement("div");
+          scoreInner.className = "employee-score-inner";
+          const scoreNumber = document.createElement("strong");
+          scoreNumber.textContent = hasScore ? score : "—";
+          const scoreOutOf = document.createElement("small");
+          scoreOutOf.textContent = hasScore ? "من 100" : "لا توجد بيانات";
+          scoreInner.append(scoreNumber, scoreOutOf);
+          scoreCircle.appendChild(scoreInner);
+
+          const scoreInfo = document.createElement("div");
+          scoreInfo.className = "employee-score-info";
+          const scoreTitle = document.createElement("strong");
+          scoreTitle.textContent = "تقييم الأداء";
+          scoreTitle.style.color = scoreColor;
+          const scoreRating = document.createElement("span");
+          scoreRating.textContent = hasScore
+            ? (employee.performance_rating || "قيد التقييم")
+            : "لا توجد بيانات كافية";
+          scoreInfo.append(scoreTitle, scoreRating);
+
+          scoreWrap.append(scoreCircle, scoreInfo);
+          card.appendChild(scoreWrap);
 
           const responseMinutes = employee.avg_response_minutes;
           const responseText = responseMinutes === null || responseMinutes === undefined
