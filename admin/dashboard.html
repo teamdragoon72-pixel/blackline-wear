@@ -468,6 +468,142 @@
     .product-toggle-button { background: #25D366; color: #071b0e; }
     .product-delete-button { background: #ff7777; color: #200; }
 
+
+    /* هيكل لوحة الإدارة والتنقل بين الأقسام */
+    [hidden] { display: none !important; }
+
+    .dashboard-layout {
+      display: grid;
+      grid-template-columns: 245px minmax(0, 1fr);
+      gap: 20px;
+      align-items: start;
+      margin-top: 20px;
+    }
+
+    .sidebar {
+      position: sticky;
+      top: 20px;
+      min-width: 0;
+      background: #1b1b1b;
+      border: 1px solid #333;
+      border-radius: 14px;
+      padding: 18px 12px;
+    }
+
+    .sidebar-brand {
+      padding: 8px 10px 18px;
+      border-bottom: 1px solid #333;
+      margin-bottom: 14px;
+    }
+
+    .sidebar-brand strong {
+      display: block;
+      font-size: 20px;
+      letter-spacing: 1px;
+    }
+
+    .sidebar-brand span,
+    .sidebar-note span {
+      display: block;
+      color: #999;
+      font-size: 13px;
+      margin-top: 6px;
+    }
+
+    .sidebar-nav {
+      display: grid;
+      gap: 7px;
+    }
+
+    .sidebar-nav .nav-link {
+      width: 100%;
+      margin: 0;
+      padding: 13px 12px;
+      text-align: right;
+      background: transparent;
+      color: #ccc;
+      border: 1px solid transparent;
+      border-radius: 9px;
+      font-size: 14px;
+    }
+
+    .sidebar-nav .nav-link:hover {
+      background: #292929;
+      color: white;
+    }
+
+    .sidebar-nav .nav-link.active {
+      background: #292929;
+      color: white;
+      border-color: #555;
+      box-shadow: inset -3px 0 0 #25D366;
+    }
+
+    .sidebar-note {
+      border-top: 1px solid #333;
+      margin-top: 18px;
+      padding: 15px 10px 4px;
+      color: #ddd;
+      font-size: 12px;
+      line-height: 1.6;
+    }
+
+    .main-content {
+      min-width: 0;
+    }
+
+    .view-heading {
+      margin: 0 0 18px;
+    }
+
+    .view-heading h2 {
+      margin: 0 0 7px;
+      font-size: 23px;
+    }
+
+    .view-heading p {
+      margin: 0;
+      color: #999;
+      line-height: 1.7;
+    }
+
+    .view-section > .summary:first-of-type {
+      margin-top: 0;
+    }
+
+    @media (max-width: 850px) {
+      .dashboard-layout {
+        grid-template-columns: 1fr;
+      }
+
+      .sidebar {
+        position: static;
+      }
+
+      .sidebar-nav {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .sidebar-note {
+        display: none;
+      }
+    }
+
+    @media (max-width: 500px) {
+      .sidebar-nav {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .sidebar-nav .nav-link {
+        padding: 11px 8px;
+        font-size: 13px;
+      }
+
+      .view-heading h2 {
+        font-size: 20px;
+      }
+    }
+
     @media(max-width:500px) {
       body { padding: 12px; }
       header { align-items: stretch; }
@@ -489,6 +625,33 @@
     </div>
   </header>
 
+  <div class="dashboard-layout">
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <strong>BLACK LINE</strong>
+        <span>لوحة الإدارة</span>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="أقسام لوحة الإدارة">
+        <button type="button" class="nav-link active" data-view="overview">نظرة عامة</button>
+        <button type="button" class="nav-link" data-view="orders-view">الطلبات والمبيعات</button>
+        <button type="button" class="nav-link" data-view="employees-view">الموظفون والأداء</button>
+        <button type="button" class="nav-link" data-view="affiliates-view">المسوقون بالعمولة</button>
+        <button type="button" class="nav-link" data-view="products-view">المنتجات والمخزون</button>
+      </nav>
+
+      <div class="sidebar-note">
+        BLACK LINE WEAR<br>
+        <span>نظام الإدارة</span>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <section class="view-section" id="overview">
+        <div class="view-heading">
+          <h2>نظرة عامة</h2>
+          <p>ملخص سريع لحركة الطلبات والمبيعات.</p>
+        </div>
   <section class="summary">
     إجمالي الطلبات المعروضة
     <strong id="count">0</strong>
@@ -521,6 +684,23 @@
     <div id="topProducts">جاري تحميل المنتجات...</div>
   </section>
 
+      </section>
+
+      <section class="view-section" id="orders-view" hidden>
+        <div class="view-heading">
+          <h2>الطلبات والمبيعات</h2>
+          <p>عرض الطلبات ومراجعة بيانات العملاء وتحديث حالة الطلب.</p>
+        </div>
+  <p id="message">جاري تحميل الطلبات...</p>
+  <section id="orders"></section>
+
+      </section>
+
+      <section class="view-section" id="employees-view" hidden>
+        <div class="view-heading">
+          <h2>الموظفون والأداء</h2>
+          <p>متابعة أداء الموظفين وإدارة حساباتهم.</p>
+        </div>
   <section class="employee-performance-section">
     <h2>📊 أداء الموظفين</h2>
     <div id="employeeStatsMessage" class="performance-empty">
@@ -529,6 +709,55 @@
     <div id="employeeStatsList" class="performance-grid"></div>
   </section>
 
+  <!-- إدارة الموظفين -->
+
+  <section class="employees-section">
+    <h2>👥 إدارة الموظفين</h2>
+
+    <form id="employeeForm" class="employee-form">
+      <input
+        type="text"
+        id="employeeName"
+        placeholder="اسم الموظف بالكامل"
+        required
+        maxlength="100"
+      >
+
+      <input
+        type="text"
+        id="employeeUsername"
+        placeholder="اسم المستخدم بالإنجليزية"
+        required
+        maxlength="40"
+        autocomplete="username"
+      >
+
+      <input
+        type="password"
+        id="employeePassword"
+        placeholder="كلمة المرور (8 أحرف على الأقل)"
+        required
+        minlength="8"
+        maxlength="200"
+        autocomplete="new-password"
+      >
+
+      <button type="submit" id="createEmployeeButton">
+        إنشاء حساب الموظف
+      </button>
+    </form>
+
+    <p id="employeeMessage" aria-live="polite"></p>
+    <div id="employeesList">جاري تحميل الموظفين...</div>
+  </section>
+
+      </section>
+
+      <section class="view-section" id="affiliates-view" hidden>
+        <div class="view-heading">
+          <h2>المسوقون بالعمولة</h2>
+          <p>إدارة حسابات المسوقين والعمولات والمدفوعات.</p>
+        </div>
   <!-- إدارة المسوقين بالعمولة -->
 
   <section class="employees-section">
@@ -583,6 +812,13 @@
   </section>
 
 
+      </section>
+
+      <section class="view-section" id="products-view" hidden>
+        <div class="view-heading">
+          <h2>المنتجات والمخزون</h2>
+          <p>إضافة المنتجات وتعديلها وإدارة صورها وظهورها في المتجر.</p>
+        </div>
   <!-- إدارة المنتجات -->
   <section class="products-section">
     <h2>🛍️ إدارة المنتجات</h2>
@@ -617,50 +853,9 @@
     <div id="productsList">جاري تحميل المنتجات...</div>
   </section>
 
-  <!-- إدارة الموظفين -->
-
-  <section class="employees-section">
-    <h2>👥 إدارة الموظفين</h2>
-
-    <form id="employeeForm" class="employee-form">
-      <input
-        type="text"
-        id="employeeName"
-        placeholder="اسم الموظف بالكامل"
-        required
-        maxlength="100"
-      >
-
-      <input
-        type="text"
-        id="employeeUsername"
-        placeholder="اسم المستخدم بالإنجليزية"
-        required
-        maxlength="40"
-        autocomplete="username"
-      >
-
-      <input
-        type="password"
-        id="employeePassword"
-        placeholder="كلمة المرور (8 أحرف على الأقل)"
-        required
-        minlength="8"
-        maxlength="200"
-        autocomplete="new-password"
-      >
-
-      <button type="submit" id="createEmployeeButton">
-        إنشاء حساب الموظف
-      </button>
-    </form>
-
-    <p id="employeeMessage" aria-live="polite"></p>
-    <div id="employeesList">جاري تحميل الموظفين...</div>
-  </section>
-
-  <p id="message">جاري تحميل الطلبات...</p>
-  <section id="orders"></section>
+      </section>
+    </main>
+  </div>
 
   <script>
     const ordersBox = document.getElementById("orders");
@@ -970,6 +1165,19 @@
     });
 
 
+    async function readProductApiResponse(response) {
+      const body = await response.text();
+      if (!body.trim()) {
+        throw new Error(`السيرفر رجع رد فارغ (HTTP ${response.status}). راجع نشر API وقاعدة البيانات.`);
+      }
+      try {
+        return JSON.parse(body);
+      } catch {
+        const preview = body.slice(0, 240).replace(/\s+/g, " ");
+        throw new Error(`رد غير صالح من السيرفر (HTTP ${response.status}): ${preview}`);
+      }
+    }
+
     function showProductMessage(text, isError = false) {
       productMessage.textContent = text;
       productMessage.style.color = isError ? "#ff7777" : "#bbb";
@@ -979,21 +1187,14 @@
       return value.split(",").map(x => x.trim()).filter(Boolean);
     }
 
-  function parseProductArray(value) {
-  // لو البيانات جاية بالفعل على شكل مصفوفة
-  if (Array.isArray(value)) {
-    return value;
-  }
-
-  // لو البيانات جاية كنص JSON
-  try {
-    const parsed = JSON.parse(value || "[]");
-
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
+    function parseProductArray(value) {
+      try {
+        const parsed = JSON.parse(value || "[]");
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
 
     function resetProductForm() {
       productForm.reset();
@@ -1035,7 +1236,7 @@
           window.location.href = "/admin/";
           return;
         }
-        const data = await response.json();
+        const data = await readProductApiResponse(response);
         if (!response.ok) throw new Error(data.error || "تعذر تحميل المنتجات");
 
         productsList.replaceChildren();
@@ -1132,7 +1333,7 @@
           window.location.href = "/admin/";
           return;
         }
-        const result = await response.json();
+        const result = await readProductApiResponse(response);
         if (!response.ok) throw new Error(result.error || "تعذر حفظ المنتج");
         showProductMessage(result.message || "تم حفظ المنتج بنجاح");
         resetProductForm();
@@ -1175,7 +1376,7 @@
           body: JSON.stringify(payload)
         });
         if (response.status === 401) { window.location.href = "/admin/"; return; }
-        const result = await response.json();
+        const result = await readProductApiResponse(response);
         if (!response.ok) throw new Error(result.error || "تعذر تغيير حالة المنتج");
         showProductMessage(result.message || "تم تحديث حالة المنتج");
         await loadProducts();
@@ -1194,7 +1395,7 @@
           body: JSON.stringify({ id: Number(product.id) })
         });
         if (response.status === 401) { window.location.href = "/admin/"; return; }
-        const result = await response.json();
+        const result = await readProductApiResponse(response);
         if (!response.ok) throw new Error(result.error || "تعذر حذف المنتج");
         showProductMessage(result.message || "تم حذف المنتج");
         await loadProducts();
@@ -2008,6 +2209,31 @@
     loadEmployeeStats();
     loadAffiliates();
     loadProducts();
+  </script>
+
+
+  <script>
+    // التنقل بين أقسام لوحة الإدارة بدون إعادة تحميل الصفحة.
+    const adminNavLinks = document.querySelectorAll(".nav-link[data-view]");
+    const adminViews = document.querySelectorAll(".view-section");
+
+    adminNavLinks.forEach((link) => {
+      link.addEventListener("click", () => {
+        const targetId = link.dataset.view;
+
+        adminViews.forEach((view) => {
+          view.hidden = view.id !== targetId;
+        });
+
+        adminNavLinks.forEach((item) => {
+          const isActive = item === link;
+          item.classList.toggle("active", isActive);
+          item.setAttribute("aria-current", isActive ? "page" : "false");
+        });
+
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+    });
   </script>
 
 </body>
