@@ -12,9 +12,7 @@ function json(data, status = 200) {
 }
 
 function parseArray(value) {
-  if (Array.isArray(value)) {
-    return value;
-  }
+  if (Array.isArray(value)) return value;
 
   try {
     const parsed = JSON.parse(value || "[]");
@@ -22,6 +20,10 @@ function parseArray(value) {
   } catch {
     return [];
   }
+}
+
+function text(value) {
+  return value == null ? "" : String(value);
 }
 
 export async function onRequestGet({ env }) {
@@ -35,43 +37,81 @@ export async function onRequestGet({ env }) {
       }, 500);
     }
 
+    // معرفة الأعمدة الموجودة فعلًا في جدول المنتجات
+    const schema = await db
+      .prepare("PRAGMA table_info(products)")
+      .all();
+
+    const columns = new Set(
+      (schema.results || []).map(column => column.name)
+    );
+
+    if (!columns.size) {
+      return json({
+        success: false,
+        error: "جدول products غير موجود أو لا يحتوي على أعمدة"
+      }, 500);
+    }
+
+    // الأعمدة الأساسية فقط لا يمكن الاستغناء عنها
+    const required = ["id", "name", "price"];
+    const missing = required.filter(name => !columns.has(name));
+
+    if (missing.length) {
+      return json({
+        success: false,
+        error: "أعمدة أساسية ناقصة في جدول المنتجات",
+        details: missing.join(", ")
+      }, 500);
+    }
+
+    // قراءة المنتجات بدون افتراض وجود أعمدة اختيارية
     const result = await db.prepare(`
-      SELECT
-        id,
-        name,
-        description,
-        price,
-        category,
-        sizes,
-        colors,
-        images,
-        main_image,
-        is_active
+      SELECT *
       FROM products
-      WHERE is_active = 1
       ORDER BY id DESC
     `).all();
 
-    const products = (result.results || []).map(product => {
-      const images = parseArray(product.images);
-      const mainImage = String(product.main_image || "").trim();
+    let products = result.results || [];
 
-      // لو الصورة الرئيسية مش موجودة داخل قائمة الصور نضيفها
+    // إظهار المنتجات النشطة فقط إذا كان العمود موجودًا
+    if (columns.has("is_active")) {
+      products = products.filter(
+        product => Number(product.is_active) !== 0
+      );
+    }
+
+    products = products.map(product => {
+      const images = parseArray(product.images);
+
+      const mainImage = text(
+        product.main_image ||
+        product.image_url ||
+        product.image
+      ).trim();
+
       if (mainImage && !images.includes(mainImage)) {
         images.unshift(mainImage);
       }
 
       return {
         id: product.id,
-        name: product.name || "",
-        description: product.description || "",
+        name: text(product.name),
+        description: text(product.description),
         price: Number(product.price || 0),
-        category: product.category || "",
+
+        // لو العمود مش موجود نرجع قيمة فارغة بدل ما يحصل خطأ
+        category: text(product.category),
+
         sizes: parseArray(product.sizes),
         colors: parseArray(product.colors),
         images,
+
         main_image: mainImage || images[0] || "",
-        is_active: Number(product.is_active)
+
+        is_active: columns.has("is_active")
+          ? Number(product.is_active)
+          : 1
       };
     });
 
