@@ -1,5 +1,5 @@
 
-const MAX_FILE_SIZE = 8 * 1024 * 1024; // 8 MB
+const MAX_FILE_SIZE = 8 * 1024 * 1024;
 
 const ALLOWED_TYPES = new Set([
   "image/jpeg",
@@ -11,9 +11,7 @@ const ALLOWED_TYPES = new Set([
 function json(data, status = 200) {
   return Response.json(data, {
     status,
-    headers: {
-      "Cache-Control": "no-store"
-    }
+    headers: { "Cache-Control": "no-store" }
   });
 }
 
@@ -23,10 +21,9 @@ async function sha1Hex(value) {
     new TextEncoder().encode(value)
   );
 
-  return Array.from(
-    new Uint8Array(digest),
-    byte => byte.toString(16).padStart(2, "0")
-  ).join("");
+  return Array.from(new Uint8Array(digest))
+    .map(byte => byte.toString(16).padStart(2, "0"))
+    .join("");
 }
 
 export async function onRequestPost({ request, env }) {
@@ -36,7 +33,14 @@ export async function onRequestPost({ request, env }) {
     const apiSecret = env.CLOUDINARY_API_SECRET;
 
     if (!cloudName || !apiKey || !apiSecret) {
-      return json({ error: "Cloudinary settings are missing" }, 500);
+      return json({
+        error: "إعدادات Cloudinary ناقصة",
+        missing: {
+          cloudName: !cloudName,
+          apiKey: !apiKey,
+          apiSecret: !apiSecret
+        }
+      }, 500);
     }
 
     const contentType = request.headers.get("Content-Type") || "";
@@ -49,19 +53,15 @@ export async function onRequestPost({ request, env }) {
     const file = form.get("file");
 
     if (!(file instanceof File)) {
-      return json({ error: "لم يتم اختيار صورة" }, 400);
+      return json({ error: "لم يتم اختيار صورة باسم file" }, 400);
     }
 
     if (!ALLOWED_TYPES.has(file.type)) {
-      return json({
-        error: "نوع الصورة غير مدعوم. استخدم JPG أو PNG أو WEBP أو AVIF"
-      }, 415);
+      return json({ error: "نوع الصورة غير مدعوم: " + file.type }, 415);
     }
 
     if (file.size <= 0 || file.size > MAX_FILE_SIZE) {
-      return json({
-        error: "حجم الصورة يجب ألا يتجاوز 8 ميجابايت"
-      }, 413);
+      return json({ error: "حجم الصورة غير صالح أو أكبر من 8 ميجابايت" }, 413);
     }
 
     const timestamp = Math.floor(Date.now() / 1000);
@@ -72,7 +72,6 @@ export async function onRequestPost({ request, env }) {
     );
 
     const uploadForm = new FormData();
-
     uploadForm.append("file", file, file.name || "product-image");
     uploadForm.append("api_key", apiKey);
     uploadForm.append("timestamp", String(timestamp));
@@ -87,11 +86,20 @@ export async function onRequestPost({ request, env }) {
       }
     );
 
-    const result = await cloudinaryResponse.json().catch(() => null);
+    const responseText = await cloudinaryResponse.text();
+
+    let result;
+    try {
+      result = JSON.parse(responseText);
+    } catch {
+      result = null;
+    }
 
     if (!cloudinaryResponse.ok || !result?.secure_url) {
       return json({
-        error: "فشل رفع الصورة إلى Cloudinary"
+        error: "Cloudinary رفض رفع الصورة",
+        status: cloudinaryResponse.status,
+        details: result?.error?.message || responseText.slice(0, 500) || "رد فارغ من Cloudinary"
       }, 502);
     }
 
@@ -106,7 +114,8 @@ export async function onRequestPost({ request, env }) {
 
   } catch (error) {
     return json({
-      error: "حدث خطأ أثناء رفع الصورة"
+      error: "حدث خطأ داخل وظيفة رفع الصور",
+      details: String(error?.message || error)
     }, 500);
   }
 }
