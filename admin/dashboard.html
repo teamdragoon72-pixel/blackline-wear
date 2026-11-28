@@ -979,14 +979,21 @@
       return value.split(",").map(x => x.trim()).filter(Boolean);
     }
 
-    function parseProductArray(value) {
-      try {
-        const parsed = JSON.parse(value || "[]");
-        return Array.isArray(parsed) ? parsed : [];
-      } catch {
-        return [];
-      }
-    }
+  function parseProductArray(value) {
+  // لو البيانات جاية بالفعل على شكل مصفوفة
+  if (Array.isArray(value)) {
+    return value;
+  }
+
+  // لو البيانات جاية كنص JSON
+  try {
+    const parsed = JSON.parse(value || "[]");
+
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
 
     function resetProductForm() {
       productForm.reset();
