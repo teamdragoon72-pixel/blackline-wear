@@ -288,6 +288,35 @@
       color: white;
     }
 
+    .employee-score-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin: 12px 0 7px;
+      color: #eee;
+    }
+
+    .employee-score-value {
+      color: #25D366;
+      font-size: 14px;
+    }
+
+    .employee-score-track {
+      height: 8px;
+      background: #444;
+      border-radius: 20px;
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+
+    .employee-score-fill {
+      height: 100%;
+      background: #25D366;
+      border-radius: 20px;
+      transition: width .25s ease;
+    }
+
     .performance-card p {
       color: #ccc;
       line-height: 1.8;
@@ -1606,6 +1635,39 @@
             "حالة الحساب: " + (isActive ? "نشط" : "متوقف"),
             isActive ? "active-label" : "inactive-label"
           );
+
+          // ملخص تقييم الأداء وسرعة الاستجابة
+          const score = Number(employee.performance_score || 0);
+          const scoreRow = document.createElement("div");
+          scoreRow.className = "employee-score-row";
+          const scoreLabel = document.createElement("span");
+          scoreLabel.textContent = "تقييم الأداء";
+          const scoreValue = document.createElement("strong");
+          scoreValue.className = "employee-score-value";
+          scoreValue.textContent = employee.performance_rating === "لا توجد بيانات كافية"
+            ? "لا توجد بيانات كافية"
+            : score + " / 100";
+          scoreRow.append(scoreLabel, scoreValue);
+          card.appendChild(scoreRow);
+
+          const scoreTrack = document.createElement("div");
+          scoreTrack.className = "employee-score-track";
+          const scoreFill = document.createElement("div");
+          scoreFill.className = "employee-score-fill";
+          scoreFill.style.width = Math.max(0, Math.min(100, score)) + "%";
+          scoreTrack.appendChild(scoreFill);
+          card.appendChild(scoreTrack);
+
+          const responseMinutes = employee.avg_response_minutes;
+          const responseText = responseMinutes === null || responseMinutes === undefined
+            ? "لا توجد بيانات"
+            : (Number(responseMinutes) < 1
+                ? "أقل من دقيقة"
+                : Math.round(Number(responseMinutes)) + " دقيقة");
+          addText(card, "p", "متوسط سرعة الاستجابة: " + responseText);
+          addText(card, "p", "نسبة الاستجابة: " + Number(employee.response_rate || 0) + "%");
+          addText(card, "p", "نسبة متابعة الطلبات: " + Number(employee.followup_rate || 0) + "%");
+          addText(card, "p", "نسبة تأكيد الطلبات: " + Number(employee.confirmation_rate || 0) + "%");
 
           const ordersCount = document.createElement("p");
           ordersCount.appendChild(
