@@ -40,7 +40,7 @@ async function hashPassword(password) {
   return `pbkdf2$100000$${toBase64(salt)}$${toBase64(hash)}`;
 }
 
-// عرض الموظفين
+// عرض الموظفين غير المحذوفين
 export async function onRequestGet({ env }) {
   try {
     const db = env[DB_BINDING];
@@ -49,11 +49,12 @@ export async function onRequestGet({ env }) {
       return json({ error: "قاعدة البيانات غير متصلة" }, 500);
     }
 
-    const result = await db.prepare(
-      `SELECT id, full_name, username, is_active, created_at
-       FROM employees
-       ORDER BY id DESC`
-    ).all();
+    const result = await db.prepare(`
+      SELECT id, full_name, username, is_active, created_at
+      FROM employees
+      WHERE is_deleted = 0
+      ORDER BY id DESC
+    `).all();
 
     return json({
       success: true,
@@ -66,7 +67,7 @@ export async function onRequestGet({ env }) {
   }
 }
 
-// إنشاء حساب موظف
+// إنشاء موظف جديد
 export async function onRequestPost({ request, env }) {
   try {
     const db = env[DB_BINDING];
@@ -103,11 +104,11 @@ export async function onRequestPost({ request, env }) {
 
     const passwordHash = await hashPassword(password);
 
-    const result = await db.prepare(
-      `INSERT INTO employees
-       (full_name, username, password_hash, is_active)
-       VALUES (?, ?, ?, 1)`
-    ).bind(fullName, username, passwordHash).run();
+    const result = await db.prepare(`
+      INSERT INTO employees
+      (full_name, username, password_hash, is_active, is_deleted)
+      VALUES (?, ?, ?, 1, 0)
+    `).bind(fullName, username, passwordHash).run();
 
     return json({
       success: true,
@@ -128,7 +129,7 @@ export async function onRequestPost({ request, env }) {
   }
 }
 
-// تفعيل أو إيقاف حساب موظف
+// تعديل بيانات الموظف أو تفعيل وإيقاف حسابه
 export async function onRequestPatch({ request, env }) {
   try {
     const db = env[DB_BINDING];
@@ -140,21 +141,77 @@ export async function onRequestPatch({ request, env }) {
     const body = await request.json();
     const id = Number(body.id);
 
-    const activeValue = body.is_active;
-
-    const isActive =
-      activeValue === true || activeValue === 1 ? 1 :
-      activeValue === false || activeValue === 0 ? 0 : null;
-
-    if (!Number.isInteger(id) || id <= 0 || isActive === null) {
-      return json({ error: "بيانات الموظف غير صحيحة" }, 400);
+    if (!Number.isInteger(id) || id <= 0) {
+      return json({ error: "رقم الموظف غير صحيح" }, 400);
     }
 
-    const result = await db.prepare(
-      `UPDATE employees
-       SET is_active = ?
-       WHERE id = ?`
-    ).bind(isActive, id).run();
+    const updates = [];
+    const values = [];
+
+    if (body.full_name !== undefined) {
+      const fullName = String(body.full_name).trim();
+
+      if (!fullName || fullName.length > 100) {
+        return json({ error: "اسم الموظف غير صحيح" }, 400);
+      }
+
+      updates.push("full_name = ?");
+      values.push(fullName);
+    }
+
+    if (body.username !== undefined) {
+      const username = String(body.username).trim();
+
+      if (!username || username.length > 40 ||
+          !/^[a-zA-Z0-9_.-]+$/.test(username)) {
+        return json({ error: "اسم المستخدم غير صحيح" }, 400);
+      }
+
+      updates.push("username = ?");
+      values.push(username);
+    }
+
+    if (body.password !== undefined && body.password !== "") {
+      const password = String(body.password);
+
+      if (password.length < 8 || password.length > 200) {
+        return json({
+          error: "كلمة المرور يجب ألا تقل عن 8 أحرف"
+        }, 400);
+      }
+
+      const passwordHash = await hashPassword(password);
+
+      updates.push("password_hash = ?");
+      values.push(passwordHash);
+    }
+
+    if (body.is_active !== undefined) {
+      const activeValue = body.is_active;
+
+      const isActive =
+        activeValue === true || activeValue === 1 ? 1 :
+        activeValue === false || activeValue === 0 ? 0 : null;
+
+      if (isActive === null) {
+        return json({ error: "حالة الحساب غير صحيحة" }, 400);
+      }
+
+      updates.push("is_active = ?");
+      values.push(isActive);
+    }
+
+    if (updates.length === 0) {
+      return json({ error: "لا توجد بيانات لتعديلها" }, 400);
+    }
+
+    values.push(id);
+
+    const result = await db.prepare(`
+      UPDATE employees
+      SET ${updates.join(", ")}
+      WHERE id = ? AND is_deleted = 0
+    `).bind(...values).run();
 
     if (!result.meta.changes) {
       return json({ error: "الموظف غير موجود" }, 404);
@@ -162,15 +219,58 @@ export async function onRequestPatch({ request, env }) {
 
     return json({
       success: true,
-      message: isActive
-        ? "تم تفعيل حساب الموظف"
-        : "تم إيقاف حساب الموظف"
+      message: "تم تحديث بيانات الموظف بنجاح"
     });
 
   } catch (error) {
-    console.error("Employee status update failed:", error);
+    console.error("Employee update failed:", error);
+
+    if (String(error?.message || error).toLowerCase().includes("unique")) {
+      return json({ error: "اسم المستخدم مستخدم بالفعل" }, 409);
+    }
+
     return json({
-      error: "حدث خطأ أثناء تحديث حساب الموظف"
+      error: "حدث خطأ أثناء تعديل بيانات الموظف"
+    }, 500);
+  }
+}
+
+// حذف الموظف من لوحة الإدارة مع الاحتفاظ بسجله التاريخي
+export async function onRequestDelete({ request, env }) {
+  try {
+    const db = env[DB_BINDING];
+
+    if (!db) {
+      return json({ error: "قاعدة البيانات غير متصلة" }, 500);
+    }
+
+    const body = await request.json();
+    const id = Number(body.id);
+
+    if (!Number.isInteger(id) || id <= 0) {
+      return json({ error: "رقم الموظف غير صحيح" }, 400);
+    }
+
+    const result = await db.prepare(`
+      UPDATE employees
+      SET is_deleted = 1, is_active = 0
+      WHERE id = ? AND is_deleted = 0
+    `).bind(id).run();
+
+    if (!result.meta.changes) {
+      return json({ error: "الموظف غير موجود" }, 404);
+    }
+
+    return json({
+      success: true,
+      message: "تم حذف الموظف من القائمة وإيقاف حسابه مع الاحتفاظ بسجلاته"
+    });
+
+  } catch (error) {
+    console.error("Employee deletion failed:", error);
+
+    return json({
+      error: "حدث خطأ أثناء حذف الموظف"
     }, 500);
   }
 }
